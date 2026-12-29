@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17332c">
+<meta name="description" content="Rozdá jedenácti hráčům stranickou příslušnost a tajnou roli. Každý má svou obálku ve vlastním telefonu.">
+<title>Jedenáctá obálka</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect y='5' width='32' height='22' rx='2' fill='%23d3ab6c'/><path d='M0 6l16 12L32 6' fill='none' stroke='%238a6531' stroke-width='2'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Staatliches&display=swap">
+<style>
+:root {
+  --felt: #17332c; --felt-deep: #0f251f; --line: #48695f;
+  --kraft: #d3ab6c; --kraft-lit: #dcb87e; --kraft-dim: #b18748; --kraft-dark: #7d5a2b;
+  --paper: #eef1ea; --ink: #1d1733; --violet: #572a8c;
+  --text: #e8efe8; --soft: #a9c0b6;
+  --display: Staatliches, "Arial Narrow", Impact, sans-serif;
+  --body: Jost, Futura, "Century Gothic", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { background: var(--felt); color: var(--text); font: 400 1.0625rem/1.45 var(--body); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+main { max-width: 440px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom)); }
+section { display: grid; gap: 16px; }
+h1 { font: 400 clamp(2.9rem, 14.5vw, 4rem)/.9 var(--display); text-wrap: balance; }
+p { text-wrap: pretty; }
+.soft { color: var(--soft); }
+
+button { min-height: 54px; padding: 0 20px; border: 0; border-radius: 4px; background: var(--kraft); color: var(--ink); font: 400 1.5rem/1 var(--display); letter-spacing: .03em; cursor: pointer; }
+button:active { background: var(--kraft-lit); }
+button:disabled { font: 500 1.15rem var(--body); letter-spacing: 0; background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--soft); cursor: default; }
+button.quiet { min-height: 44px; padding: 0; background: none; color: var(--soft); font: 500 1rem var(--body); letter-spacing: 0; text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--paper); outline-offset: 3px; }
+
+/* home */
+.sealed { display: block; width: 100%; height: auto; }
+form { display: grid; gap: 16px; }
+label { display: grid; gap: 4px; font-weight: 500; }
+input { width: 100%; height: 54px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 4px; background: var(--felt-deep); color: var(--text); font: 500 1.25rem var(--body); }
+.code { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.code.linked { grid-template-columns: 1fr; }
+
+/* waiting for the others */
+.number { display: flex; justify-content: space-between; align-items: end; gap: 12px; }
+#number { display: block; font: 600 4.6rem/.95 var(--body); color: var(--kraft); }
+#count { font-weight: 600; font-size: 1.35rem; }
+#list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 0; list-style: none; counter-reset: seat; }
+#list li { counter-increment: seat; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: 42px; padding: 0 7px 0 12px; border-radius: 3px; background: var(--kraft); color: var(--ink); font-weight: 600; }
+#list li:last-child { grid-column: 1 / -1; }
+#list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list li::after { content: counter(seat); flex: none; display: grid; place-items: center; width: 25px; height: 28px; border: 1.5px solid; color: var(--violet); font: 600 1rem/1 var(--body); }
+#list .off { background: var(--kraft-dark); color: var(--paper); font-weight: 500; }
+#list .off::after { color: inherit; opacity: .6; }
+#list .empty { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+#list .empty::after { border: 0; color: var(--soft); }
+
+/* the envelope: flap and inside behind, card in the middle, pocket with the two thumb pads in front */
+#stage { position: relative; height: 380px; height: clamp(300px, 60svh, 420px); overflow: hidden; border-radius: 0 0 6px 6px; animation: dealt .55s cubic-bezier(.2, .8, .25, 1) backwards; }
+@keyframes dealt { from { transform: translateY(-115%) rotate(-9deg); } }
+.flap { position: absolute; inset: 14% 0 49.8%; background: var(--kraft-dim); clip-path: polygon(0 100%, 47% 4%, 50% 0, 53% 4%, 100% 100%); }
+.inside { position: absolute; inset: 50% 0 0; background: var(--kraft-dark); }
+#card { position: absolute; inset: 3% 5% 4%; padding: 12px; border-radius: 5px; background: var(--paper); color: var(--ink); text-align: center; transform: translateY(105%); transition: transform .12s ease-in; }
+#card.up { transform: none; transition: transform .2s cubic-bezier(.2, .9, .3, 1); }
+#card::before { content: ""; position: absolute; inset: 7px; border: 1.5px solid var(--ink); border-radius: 2px; }
+#kind { position: relative; height: 34px; font: 400 1.25rem/34px var(--display); letter-spacing: .05em; }
+#card.role #kind { background: var(--ink); color: var(--paper); }
+#word { font: 400 min(6rem, 25vw)/1 var(--display); padding-top: clamp(8px, 2.6svh, 26px); }
+.pocket { position: absolute; inset: 50% 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 48px 14px 14px; filter: drop-shadow(0 -1px 2px #0007); }
+.pocket svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pad { position: relative; display: grid; align-content: center; justify-items: center; gap: 2px; min-height: 0; padding: 0 4px; border: 2px solid var(--violet); background: none; color: var(--violet); font-size: 1.65rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pad small { font: 500 .875rem/1.2 var(--body); letter-spacing: 0; }
+.pad::before { content: ""; width: 26px; height: 26px; margin-bottom: 6px; padding: 4px; border: 2px solid; border-radius: 50%; background: currentColor content-box; }
+.pad.held { background: var(--violet); color: var(--paper); }
+.pad.held::before { background: none; }
+.host { display: grid; gap: 12px; padding-top: 16px; border-top: 1.5px solid var(--line); }
+
+footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; color: var(--soft); }
+dialog { width: min(360px, calc(100vw - 36px)); margin: auto; padding: 22px; border: 0; border-radius: 6px; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: #08130fcc; }
+dialog div { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin-top: 18px; }
+dialog button.quiet { padding: 0 10px; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { #stage { animation: none; } #card, #card.up { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="home">
+    <svg class="sealed" viewBox="0 0 360 168" aria-hidden="true">
+      <rect width="360" height="168" rx="6" fill="#d3ab6c"/>
+      <path d="M1 165 160 74q20-11 40 0l159 91q-1 3-5 3H6q-4 0-5-3z" fill="#dcb87e"/>
+      <path d="M3 1h354q3 1 1 4L196 103q-16 9-32 0L2 5q-2-3 1-4z" fill="#dcb87e" stroke="#b18748" stroke-width="1.5"/>
+      <g transform="translate(180 98) rotate(-11)" fill="none" stroke="#572a8c" stroke-width="2.5" opacity=".9">
+        <circle r="44"/><circle r="29" stroke-width="1.5"/>
+        <path id="ring" d="M0 33.5a33.5 33.5 0 1 1 .1 0" stroke="none"/>
+        <g fill="#572a8c" stroke="none" font-family="Staatliches, sans-serif">
+          <text font-size="11.5"><textPath href="#ring" textLength="206">jedenáctá obálka · jedenáctá obálka · </textPath></text>
+          <text y="12" font-size="33" font-weight="600" font-family="Jost, sans-serif" text-anchor="middle">11</text>
+        </g>
+      </g>
+    </svg>
+    <h1>Jedenáctá obálka</h1>
+    <p>Rozdá jedenácti hráčům stranickou příslušnost a&nbsp;tajnou roli: 7&nbsp;liberálů, 3&nbsp;fašisté a&nbsp;Hitler. Zbytek hry máte na stole.</p>
+    <form id="form">
+      <label>Tvoje jméno<input id="name" maxlength="14" pattern=".*\S.*" autocomplete="given-name" required></label>
+      <button id="create" type="button">Založit místnost</button>
+      <div class="code">
+        <label>Nebo zadej kód místnosti<input id="code" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" required></label>
+        <button id="join">Připojit se</button>
+      </div>
+    </form>
+    <p class="soft">Neoficiální pomůcka ke stolní hře Secret Hitler.</p>
+  </section>
+
+  <section id="room" hidden>
+    <div class="number">
+      <p>Kód místnosti <b id="number"></b></p>
+      <button id="share">Poslat odkaz</button>
+    </div>
+    <div>
+      <p id="count"></p>
+      <p id="status" class="soft"></p>
+    </div>
+    <ol id="list"></ol>
+    <button id="deal"></button>
+  </section>
+
+  <section id="game" hidden>
+    <p>Podrž palec na jednom z&nbsp;polí a&nbsp;karta vyjede. Jakmile pustíš, zase se schová.</p>
+    <div id="stage">
+      <div class="flap"></div>
+      <div class="inside"></div>
+      <div id="card"><p id="kind"></p><p id="word"></p></div>
+      <div class="pocket">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 50 20 100 0V100H0z" fill="#d3ab6c"/><path d="M0 100 45 35q5-6 10 0l45 65z" fill="#d8b175"/></svg>
+        <button class="pad" data-kind="party">Strana<small>party membership</small></button>
+        <button class="pad" data-kind="role">Tajná role<small>secret role</small></button>
+      </div>
+    </div>
+    <p class="soft">Stranu ukážeš prezidentovi, když tě prověřuje. Tajnou roli neukazuj nikomu.</p>
+    <div class="host">
+      <p id="got"></p>
+      <button id="again">Nová hra</button>
+    </div>
+  </section>
+
+  <footer id="foot" hidden><span id="where"></span><button id="leave" class="quiet">Opustit místnost</button></footer>
+</main>
+<dialog id="ask"><p></p><div><button class="quiet">Zpět</button><button></button></div></dialog>
+
+<script src="peerjs.min.js"></script><!-- PeerJS 1.5.5, MIT, (c) 2015 Michelle Bu and Eric Zhang, https://peerjs.com -->
+<script>
+const ROLES = [...Array(7).fill('Liberál'), ...Array(3).fill('Fašista'), 'Hitler'], N = ROLES.length;
+const KEY = 'jedenacta-obalka', $ = id => document.getElementById(id), now = () => Date.now();
+const secret = () => crypto.getRandomValues(new Uint32Array(3)).join('-');
+const newCode = () => String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
+
+/* ── What this phone remembers, so a locked screen or a reload never costs anyone their role ──
+   me, name; code of the room; round + role: the envelope I hold
+   host only: token (lets me claim the same code again), open, tab, players [{ id, name, role, got }] */
+const TAB = secret();
+let S = load();
+function load() {
+  let s; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!s || now() - s.at > 12 * 36e5) s = { me: s?.me, name: s?.name };       // yesterday's game is over
+  s.me ||= secret();
+  return s;
+}
+function save() { S.at = now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+
+/* ── Connection: everybody talks only to the host ──
+   Guests say { id, name, round } every two seconds, the host answers with the whole state.
+   Nothing depends on a single message getting through. */
+let peer, conn, room, note, heard = 0, tried = 0, beat = now();
+const live = new Map();                                                       // host: id → { c, seen }
+const isOn = p => !!p && (p.id === S.me || now() - live.get(p.id)?.seen < 7000);
+
+function connect() {
+  tried = now(); conn = null; peer?.destroy();
+  const p = peer = S.host ? new Peer(KEY + '-' + S.code, { token: S.token }) : new Peer();
+  p.on('error', e => {
+    if (p !== peer) return;
+    if (S.host) { if (e.type === 'unavailable-id' && !S.open) { S.code = newCode(); save(); connect(); } return; }
+    note = e.type; tried = now() - 7000; render();                            // try again in three seconds
+  });
+  p.on('open', () => {
+    if (S.host) { S.open = true; save(); return render(); }
+    const c = conn = p.connect(KEY + '-' + S.code, { reliable: true, serialization: 'json' });
+    c.on('open', hello);
+    c.on('data', m => p === peer && listen(m));
+    c.on('close', () => { if (p === peer) { heard = 0; tried = now() - 9000; } });
+  });
+  p.on('connection', c => {
+    c.on('data', m => hear(c, m));
+    c.on('close', () => { for (const [id, l] of live) if (l.c === c) live.delete(id); render(); });
+  });
+}
+
+/* guest */
+function hello() { if (conn?.open) conn.send({ id: S.me, name: S.name, round: S.round }); }
+function listen(m) {
+  heard = now(); note = m.full ? 'full' : ''; room = m.full ? null : m;
+  if (!m.full && S.round !== m.round) { S.round = m.round; S.role = m.role; hide(); save(); hello(); }
+  render();
+}
+
+/* host */
+function hear(c, m) {
+  if (typeof m?.id !== 'string' || typeof m.name !== 'string') return;
+  let p = S.players.find(q => q.id === m.id);
+  if (S.round ? !p?.role : !isOn(p) && S.players.filter(isOn).length >= N) return c.send({ full: true });
+  if (!p) S.players.push(p = { id: m.id });
+  const name = m.name.trim().slice(0, 14) || 'Bez jména', news = !isOn(p) || p.name !== name || p.got !== m.round;
+  p.name = name; p.got = m.round; live.set(p.id, { c, seen: now() });
+  if (news) { save(); render(); S.players.forEach(tell); } else tell(p);
+}
+function tell(p) {
+  const c = live.get(p.id)?.c;
+  if (c?.open) c.send({ host: S.name, names: S.players.map(q => [q.name, isOn(q)]), round: p.role ? S.round : null, role: p.role });
+}
+function deal() {
+  const on = S.players.filter(isOn); if (on.length !== N) return;
+  const key = crypto.getRandomValues(new Uint32Array(N)), mixed = ROLES.map((r, i) => [key[i], r]).sort((a, b) => a[0] - b[0]);
+  S.players = on.map((p, i) => ({ id: p.id, name: p.name, role: mixed[i][1] }));
+  S.round = secret(); S.role = S.players.find(p => p.id === S.me).role;
+  save(); render(); S.players.forEach(tell);
+}
+function again() {
+  S.players = S.players.map(p => ({ id: p.id, name: p.name })); S.round = S.role = null;
+  hide(); save(); render(); S.players.forEach(tell);
+}
+
+const timer = setInterval(() => {
+  const slept = now() - beat > 6000; beat = now();
+  if (!S.code) return;
+  if (S.host) {
+    if (peer.destroyed) { if (now() - tried > 4000) connect(); }
+    else { if (slept && !peer.disconnected) peer.disconnect(); if (peer.disconnected) peer.reconnect(); }   // players' links survive this
+    render();
+  } else if (now() - Math.max(heard, tried) > 10000) connect();
+  else hello();
+}, 2000);
+
+/* ── Screens ── */
+function render() {
+  const names = (S.host ? S.players.map(p => [p.name, isOn(p)]) : room?.names || []).sort((a, b) => b[1] - a[1]);
+  const on = names.filter(n => n[1]).length, left = N - on, up = S.host ? S.open : room;
+  $('home').hidden = !!S.code; $('room').hidden = !S.code || !!S.role; $('game').hidden = !S.role; $('foot').hidden = !S.code;
+  awake();
+  if (!S.code) return;
+  $('where').textContent = 'Místnost ' + S.code;
+
+  $('number').textContent = S.host && !S.open ? '····' : S.code;
+  $('share').hidden = !up; $('list').hidden = !up; $('deal').hidden = !S.host;
+  $('count').textContent = up ? `U stolu ${on} z ${N}` : S.host ? 'Zakládám místnost' : note === 'full' ? 'Místnost je plná' : 'Připojuji se';
+  $('status').textContent =
+    S.host ? (!up || peer?.disconnected ? 'Čekám na spojení. Když to trvá dlouho, zkontroluj internet.' : left ? 'Pošli ostatním odkaz, nebo jim řekni kód.' : 'Jste všichni, můžeš rozdávat.')
+    : up ? (left ? `Role rozdá ${room.host}, až vás bude ${N}.` : `Jste všichni. ${room.host} může rozdat role.`)
+    : note === 'full' ? `Hraje už ${N} lidí.`
+    : note === 'peer-unavailable' ? 'Místnost teď neodpovídá. Zkontroluj kód a jestli má zakladatel stránku otevřenou. Zkouším to dál.'
+    : note === 'browser-incompatible' ? 'Tenhle prohlížeč spojení neumí. Otevři odkaz v Safari nebo v Chromu.'
+    : note ? 'Nejde se připojit. Zkontroluj internet. Zkouším to dál.' : '';
+  $('list').replaceChildren(...Array.from({ length: Math.max(N, names.length) }, (_, i) => {
+    const li = document.createElement('li'), s = li.appendChild(document.createElement('span')), [name, here] = names[i] || [];
+    s.textContent = name ? here ? name : name + ' (odpojeno)' : ''; li.className = name ? here ? '' : 'off' : 'empty';
+    return li;
+  }));
+  $('deal').disabled = left !== 0;
+  $('deal').textContent = left ? `Chybí ještě ${left} ${left === 1 ? 'hráč' : left < 5 ? 'hráči' : 'hráčů'}` : 'Rozdat role';
+
+  document.querySelector('.host').hidden = !S.host;
+  if (S.host && S.role) {
+    const wait = S.players.filter(p => p.id !== S.me && p.got !== S.round).map(p => p.name);
+    $('got').textContent = wait.length ? `Obálku má ${N - wait.length} z ${N}. Čeká se na: ${wait.join(', ')}. Zatím nezamykej telefon.` : `Obálku má všech ${N} hráčů.`;
+  }
+}
+
+/* ── The envelope: a card is only on the page while a thumb holds its pad ── */
+let held;
+function hide() { held?.classList.remove('held'); held = null; $('card').classList.remove('up'); $('kind').textContent = $('word').textContent = ''; }
+for (const pad of document.querySelectorAll('.pad')) {
+  const party = pad.dataset.kind === 'party';
+  const show = () => {
+    if (held) return;
+    held = pad; pad.classList.add('held');
+    $('kind').textContent = party ? 'Stranická příslušnost' : 'Tajná role';
+    $('word').textContent = party && S.role === 'Hitler' ? 'Fašista' : S.role;
+    $('card').className = 'up ' + pad.dataset.kind;
+  };
+  const release = () => { if (held === pad) hide(); };
+  pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); show(); });
+  for (const e of ['pointerup', 'pointercancel', 'lostpointercapture', 'keyup', 'blur']) pad.addEventListener(e, release);
+  pad.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); show(); } });
+  pad.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+/* ── Buttons ── */
+const ask = (text, yes) => new Promise(done => {
+  const d = $('ask'), [no, ok] = d.querySelectorAll('button');
+  d.querySelector('p').textContent = text; ok.textContent = yes;
+  no.onclick = () => d.close(); ok.onclick = () => { d.close(); done(true); };
+  d.showModal();
+});
+function enter(more) {
+  S = { me: S.me, name: $('name').value.trim(), ...more }; room = null; note = ''; heard = 0; live.clear();
+  if (S.host) S.players = [{ id: S.me, name: S.name }];
+  save(); connect(); begin();
+}
+const begin = () => { history.replaceState(null, '', '#' + S.code); render(); scrollTo(0, 0); };
+$('create').onclick = () => $('name').reportValidity() && enter({ host: true, code: newCode(), token: secret(), tab: TAB });
+$('form').onsubmit = e => { e.preventDefault(); enter({ code: $('code').value }); };
+$('deal').onclick = () => { deal(); scrollTo(0, 0); };
+$('again').onclick = async () => { if (await ask('Začít novou hru? Všem zmizí role a rozdáš nové.', 'Nová hra')) { again(); scrollTo(0, 0); } };
+$('leave').onclick = async () => {
+  if ((S.host || S.role) && !await ask(S.host ? 'Zrušit místnost? Kdo už obálku má, tomu zůstane, ale znovu rozdat nepůjde.' : 'Opustit místnost? Svou roli už neuvidíš.', S.host ? 'Zrušit' : 'Opustit')) return;
+  peer?.destroy(); S = { me: S.me, name: S.name }; save(); location.replace(location.pathname);
+};
+$('share').onclick = async () => {
+  const url = location.href.split('#')[0] + '#' + S.code;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) return navigator.share({ url }).catch(() => {});
+  try { await navigator.clipboard.writeText(url); $('share').textContent = 'Zkopírováno'; setTimeout(() => $('share').textContent = 'Poslat odkaz', 2000); } catch { prompt('Zkopíruj odkaz:', url); }
+};
+
+/* ── Coming back to the page ── */
+let lock, busy;                                                               // no phone may fall asleep while people are still joining
+async function awake() {
+  const want = !!S.code && !S.role && !document.hidden;
+  if (busy || want === !!(lock && !lock.released)) return;
+  busy = true; try { want ? lock = await navigator.wakeLock.request('screen') : await lock.release(); } catch {} busy = false;
+}
+// The host's own link opens a second tab: the tab in front runs the room, the other one lets go.
+const other = () => { const t = S.host && load().tab; return t && t !== TAB; };
+addEventListener('storage', () => { if (other()) { clearInterval(timer); peer?.destroy(); } });
+addEventListener('hashchange', () => location.reload());
+function wake() {
+  if (document.hidden) return hide();
+  if (other()) return location.reload();
+  if (S.code && !S.host && now() - Math.max(heard, tried) > 4000) connect();
+  awake();
+}
+for (const e of ['visibilitychange', 'focus', 'online', 'click']) addEventListener(e, wake);
+
+const link = /^#\d{4}$/.test(location.hash) && location.hash.slice(1);
+if (link && link !== S.code) S = { me: S.me, name: S.name };                  // a link to another room
+$('name').value = S.name || '';
+if (link) {
+  $('create').hidden = true; $('code').value = link; $('code').parentNode.hidden = true;
+  $('code').closest('.code').classList.add('linked'); $('join').textContent = 'Připojit se do místnosti';
+}
+if (S.code) { if (S.host) S.tab = TAB; save(); connect(); begin(); } else render();
+</script>
+</body>
+</html>
