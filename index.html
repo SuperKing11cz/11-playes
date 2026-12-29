@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#17332c">
-<meta name="description" content="Rozdá jedenácti hráčům stranickou příslušnost a tajnou roli. Každý má svou obálku ve vlastním telefonu.">
+<meta name="description" content="Rozdá 5 až 11 hráčům stranickou příslušnost a tajnou roli. Každý má svou obálku ve vlastním telefonu.">
 <title>Jedenáctá obálka</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect y='5' width='32' height='22' rx='2' fill='%23d3ab6c'/><path d='M0 6l16 12L32 6' fill='none' stroke='%238a6531' stroke-width='2'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -48,7 +48,7 @@ input { width: 100%; height: 54px; padding: 0 14px; border: 1.5px solid var(--li
 #count { font-weight: 600; font-size: 1.35rem; }
 #list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 0; list-style: none; counter-reset: seat; }
 #list li { counter-increment: seat; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; height: 42px; padding: 0 7px 0 12px; border-radius: 3px; background: var(--kraft); color: var(--ink); font-weight: 600; }
-#list li:last-child { grid-column: 1 / -1; }
+#list li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 #list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #list li::after { content: counter(seat); flex: none; display: grid; place-items: center; width: 25px; height: 28px; border: 1.5px solid; color: var(--violet); font: 600 1rem/1 var(--body); }
 #list .off { background: var(--kraft-dark); color: var(--paper); font-weight: 500; }
@@ -101,7 +101,7 @@ dialog button.quiet { padding: 0 10px; color: var(--ink); }
       </g>
     </svg>
     <h1>Jedenáctá obálka</h1>
-    <p>Rozdá jedenácti hráčům stranickou příslušnost a&nbsp;tajnou roli: 7&nbsp;liberálů, 3&nbsp;fašisté a&nbsp;Hitler. Zbytek hry máte na stole.</p>
+    <p>Rozdá 5&nbsp;až&nbsp;11 hráčům stranickou příslušnost a&nbsp;tajnou roli podle toho, kolik vás hraje. Zbytek hry máte na stole.</p>
     <form id="form">
       <label>Tvoje jméno<input id="name" maxlength="14" pattern=".*\S.*" autocomplete="given-name" required></label>
       <button id="create" type="button">Založit místnost</button>
@@ -151,7 +151,10 @@ dialog button.quiet { padding: 0 10px; color: var(--ink); }
 
 <script src="peerjs.min.js"></script><!-- PeerJS 1.5.5, MIT, (c) 2015 Michelle Bu and Eric Zhang, https://peerjs.com -->
 <script>
-const ROLES = [...Array(7).fill('Liberál'), ...Array(3).fill('Fašista'), 'Hitler'], N = ROLES.length;
+const MIN = 5, N = 11;
+const fascists = n => Math.min(3, Math.floor((n - 1) / 2) - 1);                // besides Hitler: 1 for 5-6 players, 2 for 7-8, 3 for 9-11
+const roles = n => [...Array(n - 1 - fascists(n)).fill('Liberál'), ...Array(fascists(n)).fill('Fašista'), 'Hitler'];
+const count = (n, one, few, many) => n + ' ' + (n === 1 ? one : n > 1 && n < 5 ? few : many);
 const KEY = 'jedenacta-obalka', $ = id => document.getElementById(id), now = () => Date.now();
 const secret = () => crypto.getRandomValues(new Uint32Array(3)).join('-');
 const newCode = () => String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000);
@@ -200,8 +203,9 @@ function connect() {
 /* guest */
 function hello() { if (conn?.open) conn.send({ id: S.me, name: S.name, round: S.round }); }
 function listen(m) {
-  heard = now(); note = m.full ? 'full' : ''; room = m.full ? null : m;
-  if (!m.full && S.round !== m.round) { S.round = m.round; S.role = m.role; hide(); save(); hello(); }
+  heard = now(); note = m.full || ''; room = m.full ? null : m;
+  const round = m.full ? null : m.round;                                      // turned away: an envelope from an earlier game is void
+  if (S.round !== round) { S.round = round; S.role = m.role; hide(); save(); hello(); }
   render();
 }
 
@@ -209,7 +213,7 @@ function listen(m) {
 function hear(c, m) {
   if (typeof m?.id !== 'string' || typeof m.name !== 'string') return;
   let p = S.players.find(q => q.id === m.id);
-  if (S.round ? !p?.role : !isOn(p) && S.players.filter(isOn).length >= N) return c.send({ full: true });
+  if (S.round ? !p?.role : !isOn(p) && S.players.filter(isOn).length >= N) return c.send({ full: S.round ? 'running' : 'full' });
   if (!p) S.players.push(p = { id: m.id });
   const name = m.name.trim().slice(0, 14) || 'Bez jména', news = !isOn(p) || p.name !== name || p.got !== m.round;
   p.name = name; p.got = m.round; live.set(p.id, { c, seen: now() });
@@ -220,8 +224,8 @@ function tell(p) {
   if (c?.open) c.send({ host: S.name, names: S.players.map(q => [q.name, isOn(q)]), round: p.role ? S.round : null, role: p.role });
 }
 function deal() {
-  const on = S.players.filter(isOn); if (on.length !== N) return;
-  const key = crypto.getRandomValues(new Uint32Array(N)), mixed = ROLES.map((r, i) => [key[i], r]).sort((a, b) => a[0] - b[0]);
+  const on = S.players.filter(isOn); if (on.length < MIN) return;
+  const key = crypto.getRandomValues(new Uint32Array(on.length)), mixed = roles(on.length).map((r, i) => [key[i], r]).sort((a, b) => a[0] - b[0]);
   S.players = on.map((p, i) => ({ id: p.id, name: p.name, role: mixed[i][1] }));
   S.round = secret(); S.role = S.players.find(p => p.id === S.me).role;
   save(); render(); S.players.forEach(tell);
@@ -245,7 +249,7 @@ const timer = setInterval(() => {
 /* ── Screens ── */
 function render() {
   const names = (S.host ? S.players.map(p => [p.name, isOn(p)]) : room?.names || []).sort((a, b) => b[1] - a[1]);
-  const on = names.filter(n => n[1]).length, left = N - on, up = S.host ? S.open : room;
+  const on = names.filter(n => n[1]).length, left = Math.max(0, MIN - on), up = S.host ? S.open : room;
   $('home').hidden = !!S.code; $('room').hidden = !S.code || !!S.role; $('game').hidden = !S.role; $('foot').hidden = !S.code;
   awake();
   if (!S.code) return;
@@ -253,26 +257,27 @@ function render() {
 
   $('number').textContent = S.host && !S.open ? '····' : S.code;
   $('share').hidden = !up; $('list').hidden = !up; $('deal').hidden = !S.host;
-  $('count').textContent = up ? `U stolu ${on} z ${N}` : S.host ? 'Zakládám místnost' : note === 'full' ? 'Místnost je plná' : 'Připojuji se';
+  $('count').textContent = up ? 'U stolu: ' + count(on, 'hráč', 'hráči', 'hráčů') : S.host ? 'Zakládám místnost' : note === 'running' ? 'Hra už běží' : note === 'full' ? 'Místnost je plná' : 'Připojuji se';
   $('status').textContent =
-    S.host ? (!up || peer?.disconnected ? 'Čekám na spojení. Když to trvá dlouho, zkontroluj internet.' : left ? 'Pošli ostatním odkaz, nebo jim řekni kód.' : 'Jste všichni, můžeš rozdávat.')
-    : up ? (left ? `Role rozdá ${room.host}, až vás bude ${N}.` : `Jste všichni. ${room.host} může rozdat role.`)
+    S.host ? (!up || peer?.disconnected ? 'Čekám na spojení. Když to trvá dlouho, zkontroluj internet.' : left ? 'Pošli ostatním odkaz, nebo jim řekni kód.' : `Rozdá se: ${count(on - 1 - fascists(on), 'liberál', 'liberálové', 'liberálů')}, ${count(fascists(on), 'fašista', 'fašisté', 'fašistů')} a Hitler.`)
+    : up ? `Role rozdá ${room.host}, až budete všichni.${left ? ` Hraje se nejmíň v ${MIN}.` : ''}`
+    : note === 'running' ? 'Do místnosti tě to pustí před dalším rozdáním. Nech stránku otevřenou.'
     : note === 'full' ? `Hraje už ${N} lidí.`
     : note === 'peer-unavailable' ? 'Místnost teď neodpovídá. Zkontroluj kód a jestli má zakladatel stránku otevřenou. Zkouším to dál.'
     : note === 'browser-incompatible' ? 'Tenhle prohlížeč spojení neumí. Otevři odkaz v Safari nebo v Chromu.'
     : note ? 'Nejde se připojit. Zkontroluj internet. Zkouším to dál.' : '';
-  $('list').replaceChildren(...Array.from({ length: Math.max(N, names.length) }, (_, i) => {
+  $('list').replaceChildren(...Array.from({ length: Math.max(MIN, names.length) }, (_, i) => {
     const li = document.createElement('li'), s = li.appendChild(document.createElement('span')), [name, here] = names[i] || [];
     s.textContent = name ? here ? name : name + ' (odpojeno)' : ''; li.className = name ? here ? '' : 'off' : 'empty';
     return li;
   }));
   $('deal').disabled = left !== 0;
-  $('deal').textContent = left ? `Chybí ještě ${left} ${left === 1 ? 'hráč' : left < 5 ? 'hráči' : 'hráčů'}` : 'Rozdat role';
+  $('deal').textContent = left ? 'Chybí ještě ' + count(left, 'hráč', 'hráči', 'hráčů') : 'Rozdat role';
 
   document.querySelector('.host').hidden = !S.host;
   if (S.host && S.role) {
     const wait = S.players.filter(p => p.id !== S.me && p.got !== S.round).map(p => p.name);
-    $('got').textContent = wait.length ? `Obálku má ${N - wait.length} z ${N}. Čeká se na: ${wait.join(', ')}. Zatím nezamykej telefon.` : `Obálku má všech ${N} hráčů.`;
+    $('got').textContent = wait.length ? `Obálku má ${S.players.length - wait.length} z ${S.players.length}. Čeká se na: ${wait.join(', ')}. Zatím nezamykej telefon.` : `Obálku má všech ${S.players.length} hráčů.`;
   }
 }
 
@@ -310,7 +315,11 @@ function enter(more) {
 const begin = () => { history.replaceState(null, '', '#' + S.code); render(); scrollTo(0, 0); };
 $('create').onclick = () => $('name').reportValidity() && enter({ host: true, code: newCode(), token: secret(), tab: TAB });
 $('form').onsubmit = e => { e.preventDefault(); enter({ code: $('code').value }); };
-$('deal').onclick = () => { deal(); scrollTo(0, 0); };
+$('deal').onclick = async () => {
+  const off = S.players.filter(p => !isOn(p)).map(p => p.name);
+  if (off.length && !await ask(`Odpojeno: ${off.join(', ')}. Kdo je odpojený, roli nedostane. Opravdu rozdat?`, 'Rozdat')) return;
+  deal(); scrollTo(0, 0);
+};
 $('again').onclick = async () => { if (await ask('Začít novou hru? Všem zmizí role a rozdáš nové.', 'Nová hra')) { again(); scrollTo(0, 0); } };
 $('leave').onclick = async () => {
   if ((S.host || S.role) && !await ask(S.host ? 'Zrušit místnost? Kdo už obálku má, tomu zůstane, ale znovu rozdat nepůjde.' : 'Opustit místnost? Svou roli už neuvidíš.', S.host ? 'Zrušit' : 'Opustit')) return;
